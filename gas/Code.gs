@@ -47,8 +47,11 @@ function doPost(e) {
     const rootFolder = DriveApp.getFolderById(config.driveFolderId);
     const applicantFolder = rootFolder.createFolder(buildApplicantFolderName_(payload, submittedAt));
 
-    const resumeFile = saveFile_(payload, 'resume', applicantFolder);
-    const cvFile = saveFile_(payload, 'cv', applicantFolder);
+    const resumeFile = saveFile_(payload, 'resume', applicantFolder, config.notifyEmail);
+    const cvFile = saveFile_(payload, 'cv', applicantFolder, config.notifyEmail);
+    if (applicantFolder.getOwner().getEmail() !== config.notifyEmail) {
+      applicantFolder.setOwner(config.notifyEmail);
+    }
 
     sheet.appendRow([
       Utilities.formatDate(submittedAt, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'),
@@ -164,12 +167,15 @@ function ensureHeaderRow_(sheet) {
   sheet.setFrozenRows(1);
 }
 
-function saveFile_(payload, prefix, folder) {
+function saveFile_(payload, prefix, folder, ownerEmail) {
   const fileName = sanitizeFileName_(normalizeText_(payload[prefix + 'Name']));
   const mimeType = normalizeText_(payload[prefix + 'Mime']) || 'application/octet-stream';
   const bytes = Utilities.base64Decode(normalizeText_(payload[prefix + 'Base64']));
   const blob = Utilities.newBlob(bytes, mimeType, fileName);
   const file = folder.createFile(blob);
+  if (file.getOwner().getEmail() !== ownerEmail) {
+    file.setOwner(ownerEmail);
+  }
 
   return {
     id: file.getId(),
