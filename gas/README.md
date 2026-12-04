@@ -19,28 +19,31 @@ Apps Script の `プロジェクトの設定 -> スクリプト プロパティ`
 
 - `SPREADSHEET_ID`
   - 保存先スプレッドシートの ID
-  - 未設定でも、既定で `1vDwV2V81pUszVFx7RnbnBvApzBL8TxVh4CRTwMJsSAQ` に保存します
 - `DRIVE_FOLDER_ID`
   - 応募ファイルを格納する親フォルダの ID
-  - 未設定でも、既定で `1mjpZHafYnaH7JeRGpKdz6bJOyeGsvOBR` に保存します
-  - 別フォルダにしたい場合だけ上書きしてください
+- `NOTIFY_EMAIL`
+  - 応募通知を受け取るメールアドレス
+
+3つとも必須です。未設定の場合、旧アカウントの保存先へ自動で戻さず、応募を保存しません。
 
 ## 通知メール
 
-- 応募通知は既定で `marketing@firstclinic-tokyo.com` に送信します
+- 応募通知は `NOTIFY_EMAIL` に送信します
 - `MailApp` を使うため、初回デプロイ後に権限承認が必要です
 
 ## デプロイ手順
 
-1. Apps Script プロジェクトを新規作成
-2. [`Code.gs`](/Users/firstmbpro04/src/cpp-recruit/gas/Code.gs) の内容を貼り付け
-3. [`appsscript.json`](/Users/firstmbpro04/src/cpp-recruit/gas/appsscript.json) の設定を反映
+1. Apps Script プロジェクトを新規作成（既存プロジェクトのコピーを使う場合は省略）
+2. [`Code.gs`](Code.gs) の内容を貼り付け
+3. [`appsscript.json`](appsscript.json) の設定を反映
 4. スクリプトプロパティを設定
-5. `デプロイ -> 新しいデプロイ -> 種類を選択 -> ウェブアプリ`
-6. 以下でデプロイ
+5. エディタで `checkSetup` を実行し、スプレッドシート・Drive・メールの権限を承認する
+6. 実行ログに「採用フォームの設定と権限を確認しました。」と表示されることを確認する
+7. `デプロイ -> 新しいデプロイ -> 種類を選択 -> ウェブアプリ`
+8. 以下でデプロイ
    - 実行ユーザー: 自分
    - アクセスできるユーザー: 全員
-7. 発行された `.../exec` URL を [`index.html`](/Users/firstmbpro04/src/cpp-recruit/index.html) の `gasUrl` に設定
+9. 発行された `.../exec` URL を [`index.html`](../index.html) の `gasUrl` に設定
 
 ## メモ
 

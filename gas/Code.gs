@@ -1,9 +1,5 @@
 const SETTINGS = {
-  defaultSpreadsheetId: '1vDwV2V81pUszVFx7RnbnBvApzBL8TxVh4CRTwMJsSAQ',
-  defaultDriveFolderId: '1mjpZHafYnaH7JeRGpKdz6bJOyeGsvOBR',
-  notifyEmail: 'marketing@firstclinic-tokyo.com',
   sheetName: 'Applications',
-  rootFolderName: 'Recruit Applications',
   requiredTextFields: {
     lastName: '姓',
     firstName: '名',
@@ -27,17 +23,28 @@ function doGet() {
   });
 }
 
+function checkSetup() {
+  const config = getConfig_();
+  SpreadsheetApp.openById(config.spreadsheetId);
+  DriveApp.getFolderById(config.driveFolderId);
+  if (MailApp.getRemainingDailyQuota() < 1) {
+    throw new Error('応募通知メールの送信枠がありません。');
+  }
+  console.log('採用フォームの設定と権限を確認しました。');
+}
+
 function doPost(e) {
   try {
     const payload = parsePayload_(e);
     validatePayload_(payload);
+    const config = getConfig_();
 
     const submittedAt = new Date();
-    const spreadsheet = SpreadsheetApp.openById(getSpreadsheetId_());
+    const spreadsheet = SpreadsheetApp.openById(config.spreadsheetId);
     const sheet = getOrCreateSheet_(spreadsheet, SETTINGS.sheetName);
     ensureHeaderRow_(sheet);
 
-    const rootFolder = getUploadRootFolder_();
+    const rootFolder = DriveApp.getFolderById(config.driveFolderId);
     const applicantFolder = rootFolder.createFolder(buildApplicantFolderName_(payload, submittedAt));
 
     const resumeFile = saveFile_(payload, 'resume', applicantFolder);
@@ -64,7 +71,7 @@ function doPost(e) {
       applicantFolder.getId()
     ]);
 
-    sendNotificationEmail_(payload, resumeFile, cvFile, applicantFolder, submittedAt);
+    sendNotificationEmail_(payload, submittedAt, config.notifyEmail);
 
     return jsonOutput_({
       status: 'success',
@@ -112,20 +119,6 @@ function validatePayload_(payload) {
       throw new Error(SETTINGS.requiredFiles[prefix] + 'を添付してください。');
     }
   });
-}
-
-function getUploadRootFolder_() {
-  const folderId = getOptionalProperty_('DRIVE_FOLDER_ID') || SETTINGS.defaultDriveFolderId;
-  if (folderId) {
-    return DriveApp.getFolderById(folderId);
-  }
-
-  const folderIterator = DriveApp.getFoldersByName(SETTINGS.rootFolderName);
-  if (folderIterator.hasNext()) {
-    return folderIterator.next();
-  }
-
-  return DriveApp.createFolder(SETTINGS.rootFolderName);
 }
 
 function getOrCreateSheet_(spreadsheet, sheetName) {
@@ -185,7 +178,7 @@ function saveFile_(payload, prefix, folder) {
   };
 }
 
-function sendNotificationEmail_(payload, resumeFile, cvFile, applicantFolder, submittedAt) {
+function sendNotificationEmail_(payload, submittedAt, notifyEmail) {
   const applicantName = normalizeText_(payload.lastName) + ' ' + normalizeText_(payload.firstName);
   const submittedAtText = Utilities.formatDate(
     submittedAt,
@@ -194,7 +187,7 @@ function sendNotificationEmail_(payload, resumeFile, cvFile, applicantFolder, su
   );
 
   MailApp.sendEmail({
-    to: SETTINGS.notifyEmail,
+    to: notifyEmail,
     subject: '【採用応募】' + applicantName + ' さんから応募がありました',
     body:
       '採用フォームから新しい応募がありました。\n\n' +
@@ -229,12 +222,19 @@ function normalizeText_(value) {
   return value === null || value === undefined ? '' : String(value).trim();
 }
 
-function getOptionalProperty_(key) {
-  return PropertiesService.getScriptProperties().getProperty(key);
-}
+function getConfig_() {
+  const properties = PropertiesService.getScriptProperties();
+  const config = {
+    spreadsheetId: normalizeText_(properties.getProperty('SPREADSHEET_ID')),
+    driveFolderId: normalizeText_(properties.getProperty('DRIVE_FOLDER_ID')),
+    notifyEmail: normalizeText_(properties.getProperty('NOTIFY_EMAIL'))
+  };
 
-function getSpreadsheetId_() {
-  return getOptionalProperty_('SPREADSHEET_ID') || SETTINGS.defaultSpreadsheetId;
+  if (!config.spreadsheetId || !config.driveFolderId || !config.notifyEmail) {
+    throw new Error('採用フォームの保存先または通知先が設定されていません。');
+  }
+
+  return config;
 }
 
 function jsonOutput_(data) {
